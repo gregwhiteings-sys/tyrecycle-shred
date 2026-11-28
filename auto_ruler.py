@@ -10,7 +10,8 @@ def fit_markings(records, shape):
         if float(score)<.9:continue
         p=np.asarray(box,float);center=p.mean(0);height=max(8,float(np.ptp(p[:,1])))
         text=str(text).strip().lower()
-        if text in ('cm','mm'):units.append((center,text))
+        unit_match=re.fullmatch(r'(?:\d{1,3}\s*)?(cm|mm)',text)
+        if unit_match:units.append((center,unit_match.group(1)))
         if re.fullmatch(r'\d{1,3}',text):
             nums.append((center,float(text),height))
     candidates=[]

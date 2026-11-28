@@ -165,7 +165,8 @@ class Window(QMainWindow):
     def start(self,mode):
         if self.image is None or self.timer.isActive():QMessageBox.information(self,'Capture first','Open a photo or capture the camera frame first.');return
         if self.worker and self.worker.isRunning():return
-        if mode in ('ruler','sheet'):self.scale_revision+=1
+        if mode in ('ruler','sheet'):
+            self.scale_revision+=1;self.auto_scale_info=None;self.auto_scale_status.setText('Manual ruler/sheet calibration selected.')
         self.mode=mode;self.points=[];self.canvas.display(self.image,True)
         self.status.setText({'ruler':'Tap the first readable ruler tick, then the second. Enter the actual distance between those ticks above.','sheet':'Only use a sheet whose physical width and height you know. Tap TOP LEFT, TOP RIGHT, BOTTOM RIGHT, BOTTOM LEFT.','area':'Tap the top-left and bottom-right corners of the sample area. Keep the ruler and signs outside.','polygon':'Draw one piece by tapping its outline. Then click Finish outline. Zoom in for precise taps.'}[mode])
     def tap(self,x,y):

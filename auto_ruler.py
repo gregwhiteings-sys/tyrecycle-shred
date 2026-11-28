@@ -47,16 +47,13 @@ def ruler_edges(image, candidate):
     crop=image[top:bottom,left:right]
     if crop.size==0:return False
     gray=cv2.cvtColor(crop,cv2.COLOR_BGR2GRAY)
-    lines=cv2.HoughLinesP(cv2.Canny(gray,60,160),1,np.pi/180,25,
-                          minLineLength=max(10,int(height*.5)),maxLineGap=3)
-    if lines is None:return False
-    long_edge=False;ticks=[]
-    for xa,ya,xb,yb in lines[:,0]:
-        if abs(yb-ya)<3 and abs(xb-xa)>(x1-x0)*.75:long_edge=True
-        if abs(xb-xa)<3 and height*.5<abs(yb-ya)<height*4:
-            xpos=(xa+xb)/2
-            if all(abs(xpos-t)>3 for t in ticks):ticks.append(xpos)
-    return long_edge and len(ticks)>=5
+    dark=(gray<130).astype(np.uint8)
+    long=cv2.morphologyEx(dark,cv2.MORPH_OPEN,np.ones((1,max(10,int((x1-x0)*.75))),np.uint8))
+    if not np.any(long):return False
+    vertical=cv2.morphologyEx(dark,cv2.MORPH_OPEN,np.ones((max(4,int(height*.5)),1),np.uint8))
+    peaks=(vertical.sum(0)>=max(4,height*.5)).astype(np.uint8)
+    starts=np.count_nonzero(np.diff(np.r_[0,peaks,0].astype(int))==1)
+    return starts>=5
 
 def automatic_ruler(image, engine=None):
     """Offline OCR at four right-angle rotations. Ambiguous images return no scale."""

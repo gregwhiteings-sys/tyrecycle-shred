@@ -252,6 +252,13 @@ if __name__=='__main__':
             import ultralytics,torch,onnxruntime
             from auto_ruler import automatic_ruler
             assert automatic_ruler(np.full((180,300,3),255,np.uint8)) is None
+            ruler=np.full((300,600,3),255,np.uint8)
+            for x in range(100,421,8):cv2.line(ruler,(x,40),(x,60),(0,0,0),2)
+            cv2.line(ruler,(80,40),(450,40),(0,0,0),2)
+            for i,x in enumerate([100,180,260,340,420]):cv2.putText(ruler,str(i),(x-9,105),cv2.FONT_HERSHEY_SIMPLEX,.8,(0,0,0),2,cv2.LINE_AA)
+            cv2.putText(ruler,'cm',(460,105),cv2.FONT_HERSHEY_SIMPLEX,.8,(0,0,0),2,cv2.LINE_AA)
+            ruler_result=automatic_ruler(ruler)
+            assert ruler_result is not None and abs(ruler_result['mm_per_pixel']-.125)<.01
             im=np.full((240,320,3),255,np.uint8);cv2.rectangle(im,(60,50),(160,100),(0,0,0),-1)
             window.auto_scale.setChecked(False);window.auto.setChecked(False);assert Path(window.model_path).is_file();window.set_image(im,'Packaged smoke sample');window.whole();window.area_image=im;window.polys=baseline(im);window.scale=(.5,.5);window.update_results();app.processEvents()
             assert window.result['count']==1 and window.result['in range']==1

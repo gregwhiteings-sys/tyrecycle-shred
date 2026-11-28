@@ -27,6 +27,14 @@ assert automatic_ruler(np.full_like(im,255),engine=fake) is None
 from rapidocr_onnxruntime import RapidOCR
 ocr=RapidOCR()
 assert automatic_ruler(np.full_like(im,255),engine=ocr) is None
+real=im.copy()
+for i,x in enumerate([100,180,260,340,420]):
+    cv2.putText(real,str(i),(x-9,105),cv2.FONT_HERSHEY_SIMPLEX,.8,(0,0,0),2,cv2.LINE_AA)
+cv2.putText(real,'cm',(460,105),cv2.FONT_HERSHEY_SIMPLEX,.8,(0,0,0),2,cv2.LINE_AA)
+observed,_=ocr(real);print('Synthetic ruler OCR:',observed,flush=True)
+reading=automatic_ruler(real,engine=ocr);print('Synthetic ruler calibration:',reading,flush=True)
+assert reading is not None and abs(reading['mm_per_pixel']-.125)<.01
+
 from PyQt5.QtWidgets import QApplication
 from app import Window
 app=QApplication([]);w=Window();w.auto.setChecked(False);w.auto_scale.setChecked(False)

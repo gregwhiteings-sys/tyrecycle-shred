@@ -26,7 +26,7 @@ jobs:
       - name: Test calibration, dimensions and GUI
         run: python -u tests.py
       - name: Build portable app
-        run: python -m PyInstaller --noconfirm --clean --onedir --windowed --name TyreShredLab --collect-all ultralytics --collect-binaries onnxruntime --exclude-module onnxruntime.quantization --exclude-module PySide6 --exclude-module PyQt6 --collect-all cv2 --copy-metadata ultralytics app.py
+        run: python -m PyInstaller --noconfirm --clean --onedir --windowed --add-data "models;models" --name TyreShredLab --collect-all ultralytics --collect-binaries onnxruntime --exclude-module onnxruntime.quantization --exclude-module PySide6 --exclude-module PyQt6 --collect-all cv2 --copy-metadata ultralytics app.py
       - name: Test packaged imports and GUI
         shell: pwsh
         run: |

@@ -1,3 +1,14 @@
+## Automatic trained-model workflow
+
+The bundled models/best.pt is Greg's trained Colab pilot. It is selected automatically at confidence 0.40. No model download or manual selection is required.
+
+1. Open a photo or capture a camera frame.
+2. Choose the product. Enter the distance between two ruler ticks and tap them. The app then asks for two sample-area corners; keep the ruler outside. Alternatively enter the actual sheet dimensions and tap its four corners.
+3. Analysis starts automatically after the area is ready. The sheet option corrects perspective and analyses the whole sheet.
+4. Check the outlines and measurements, correct errors, and save the report.
+
+Calibration resets for every new photo. A ruler gives approximate global scale on tilted photos. Known-sheet calibration is preferable. Automatic analysis can be unticked. This pilot is for spread-out pieces, not piles; millimetre accuracy still needs independent measurement checks.
+
 # TyreShred Lab — Windows pilot
 
 This is a separate tyre-piece sample app, not a replacement for the conveyor TyreTrack program. It accepts uploaded photos and a live USB/webcam preview with a capture button.

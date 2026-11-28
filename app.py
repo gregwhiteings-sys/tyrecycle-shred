@@ -45,9 +45,22 @@ class SegmentThread(QThread):
             else:self.ready.emit(baseline(self.image,self.threshold,self.min_area),'Threshold preview — no trained AI model loaded')
         except Exception as ex:self.failed.emit(str(ex))
 
+class RulerThread(QThread):
+    ready=pyqtSignal(object,str)
+    def __init__(self,image):
+        super().__init__();self.image=image.copy()
+    def run(self):
+        try:
+            from auto_ruler import automatic_ruler
+            result=automatic_ruler(self.image)
+            self.ready.emit(result,'' if result else 'Ruler markings or units unclear. Use two ruler taps to add sizes.')
+        except Exception as error:
+            self.ready.emit(None,'Automatic ruler unavailable. Use two ruler taps. '+str(error))
+
 class Window(QMainWindow):
     def __init__(self):
         super().__init__();self.setWindowTitle('TyreShred Lab — product sample trial');self.resize(1366,880)
+        self.auto_checked_revision=-1;self.ruler_worker=None;self.photo_revision=0;self.scale_revision=0;self.auto_scale_info=None
         self.image=None;self.area_image=None;self.annotated=None;self.scale=None;self.roi=None;self.mode=None;self.points=[];self.polys=[];self.worker=None;self.capture=None;self.model_path=bundled_model();self.engine_name='';self.source_name='';self.calibration='Not calibrated';self.analysis_fingerprint=None
         self.setStyleSheet('QWidget{background:#11151b;color:#edf3f8;font:13px "Segoe UI";} QPushButton,QComboBox,QSpinBox,QDoubleSpinBox{background:#252e38;border:1px solid #82919e;padding:7px;border-radius:5px;} QPushButton:disabled{color:#77818b;} QLabel#heading{font-size:22px;font-weight:800;} QTableWidget{background:#171e26;gridline-color:#45515e;}')
         host=QWidget();self.setCentralWidget(host);outer=QVBoxLayout(host);title=QLabel('TYRESHRED LAB  |  Product sample testing');title.setObjectName('heading');outer.addWidget(title)
@@ -71,6 +84,8 @@ class Window(QMainWindow):
         sl.addLayout(f);f=QHBoxLayout();self.button(f,'Tap 4 sheet corners',lambda:self.start('sheet'));self.button(f,'Clear scale',self.clear_scale);sl.addLayout(f)
         self.scale_label=QLabel('No scale: counting only. No millimetres will be invented.');self.scale_label.setWordWrap(True);sl.addWidget(self.scale_label)
         sl=main_sl
+        self.auto_scale=QCheckBox('Read ruler automatically');self.auto_scale.setChecked(True);sl.addWidget(self.auto_scale)
+        self.auto_scale_status=QLabel('Automatic ruler: ready');self.auto_scale_status.setWordWrap(True);sl.addWidget(self.auto_scale_status)
         sl.addWidget(QLabel('Optional: restrict the count to part of the photo'))
         f=QHBoxLayout();self.button(f,'Tap 2 area corners',lambda:self.start('area'));self.button(f,'Use whole photo',self.whole);sl.addLayout(f)
         options_toggle=QCheckBox('Advanced detection settings');sl.addWidget(options_toggle);options=QWidget();options_layout=sl;sl=QVBoxLayout(options);options_layout.addWidget(options);options.hide();options_toggle.toggled.connect(options.setVisible)
@@ -99,7 +114,24 @@ class Window(QMainWindow):
         self.timer.stop()
         if self.capture is not None:self.capture.release();self.capture=None
     def set_image(self,image,name):
-        self.image=image.copy();self.source_name=name;self.scale=None;self.calibration='Not calibrated';self.roi=None;self.mode=None;self.points=[];self.polys=[];self.area_image=None;self.annotated=None;self.analysis_fingerprint=None;self.table.setRowCount(0);self.reviewed.setChecked(False);self.scale_label.setText('No scale: counting only.');self.canvas.display(image,True);self.count_label.setText('PIECES ON SHEET: waiting…');self.summary.setText('No ruler needed. Automatic detection starts now, or click Detect and count pieces.');self.guide.setText('Next: enter the ruler distance and tap two ticks, OR enter the actual sheet dimensions and tap its four corners.');self.status.setText('Counting automatically. You can add millimetre measurements afterwards.');self.roi=(0,0,image.shape[1],image.shape[0]);self.queue_analysis()
+        self.photo_revision+=1;self.scale_revision+=1;self.auto_scale_info=None
+        self.image=image.copy();self.source_name=name;self.scale=None;self.calibration='Not calibrated';self.roi=None;self.mode=None;self.points=[];self.polys=[];self.area_image=None;self.annotated=None;self.analysis_fingerprint=None;self.table.setRowCount(0);self.reviewed.setChecked(False);self.scale_label.setText('No scale: counting only.');self.canvas.display(image,True);self.count_label.setText('PIECES ON SHEET: waiting…');self.summary.setText('No ruler needed. Automatic detection starts now, or click Detect and count pieces.');self.guide.setText('Next: enter the ruler distance and tap two ticks, OR enter the actual sheet dimensions and tap its four corners.');self.status.setText('Counting automatically. You can add millimetre measurements afterwards.');self.roi=(0,0,image.shape[1],image.shape[0]);self.queue_analysis();self.begin_auto_scale()
+    def begin_auto_scale(self):
+        if not self.auto_scale.isChecked() or self.image is None or self.auto_checked_revision==self.photo_revision:return
+        if self.ruler_worker and self.ruler_worker.isRunning():
+            QTimer.singleShot(100,self.begin_auto_scale);return
+        self.auto_checked_revision=self.photo_revision;revision=self.photo_revision;scale_revision=self.scale_revision
+        self.auto_scale_status.setText('Reading ruler markings… counting continues independently.')
+        self.ruler_worker=RulerThread(self.image)
+        self.ruler_worker.ready.connect(lambda info,message:self.ruler_received(info,message,revision,scale_revision))
+        self.ruler_worker.start()
+    def ruler_received(self,info,message,revision,scale_revision):
+        if revision!=self.photo_revision or scale_revision!=self.scale_revision:return
+        if info is None:
+            self.auto_scale_status.setText(message);return
+        self.auto_scale_info=info;s=info['mm_per_pixel'];self.scale=(s,s)
+        self.calibration=f"Automatic ruler: {info['marks']} {info['unit']} markings, {s:.5f} mm/pixel. Approximate global scale; check with the ruler. Perspective is not corrected."
+        self.scale_label.setText(self.calibration);self.auto_scale_status.setText('Ruler scale detected — sizes added. Check ruler calibration; angled photos need sheet correction.');self.reviewed.setChecked(False);self.update_results()
     def open_sample(self):
         if self.worker and self.worker.isRunning():return
         base=Path(getattr(sys,'_MEIPASS',Path(__file__).resolve().parent))
@@ -133,6 +165,8 @@ class Window(QMainWindow):
     def start(self,mode):
         if self.image is None or self.timer.isActive():QMessageBox.information(self,'Capture first','Open a photo or capture the camera frame first.');return
         if self.worker and self.worker.isRunning():return
+        if mode in ('ruler','sheet'):
+            self.scale_revision+=1;self.auto_scale_info=None;self.auto_scale_status.setText('Manual ruler/sheet calibration selected.')
         self.mode=mode;self.points=[];self.canvas.display(self.image,True)
         self.status.setText({'ruler':'Tap the first readable ruler tick, then the second. Enter the actual distance between those ticks above.','sheet':'Only use a sheet whose physical width and height you know. Tap TOP LEFT, TOP RIGHT, BOTTOM RIGHT, BOTTOM LEFT.','area':'Tap the top-left and bottom-right corners of the sample area. Keep the ruler and signs outside.','polygon':'Draw one piece by tapping its outline. Then click Finish outline. Zoom in for precise taps.'}[mode])
     def tap(self,x,y):
@@ -153,7 +187,7 @@ class Window(QMainWindow):
         except Exception as e:self.mode=None;QMessageBox.warning(self,'Check selection',str(e))
     def clear_scale(self):
         if self.worker and self.worker.isRunning():return
-        self.scale=None;self.calibration='Not calibrated';self.scale_label.setText('No scale: counting only.');self.invalidate()
+        self.scale_revision+=1;self.auto_scale_info=None;self.scale=None;self.calibration='Not calibrated';self.scale_label.setText('No scale: counting only.');self.invalidate()
     def whole(self):
         if self.worker and self.worker.isRunning():return
         if self.image is not None and not self.timer.isActive():self.roi=(0,0,self.image.shape[1],self.image.shape[0]);self.polys=[];self.area_image=None;self.annotated=None;self.reviewed.setChecked(False);self.canvas.display(self.image,True);self.status.setText('Whole photo selected. Keep rulers outside the sample area.');self.queue_analysis()
@@ -197,7 +231,7 @@ class Window(QMainWindow):
         if not folder:return
         root=Path(folder)/datetime.now().strftime('TyreShred_%Y%m%d_%H%M%S_%f');root.mkdir()
         cv2.imwrite(str(root/'annotated.jpg'),self.annotated);cv2.imwrite(str(root/'selected_area.png'),self.area_image)
-        metadata=dict(created=datetime.now().isoformat(),source=self.source_name,engine=self.engine_name,product=self.grade.currentText(),limits_mm=[self.low.value(),self.high.value()],calibration=self.calibration,reviewed=self.reviewed.isChecked(),summary=self.result,roi=self.roi,scale_mm_per_pixel=self.scale,image_sha256=self.analysis_fingerprint,pieces=self.rows)
+        metadata=dict(created=datetime.now().isoformat(),source=self.source_name,engine=self.engine_name,product=self.grade.currentText(),limits_mm=[self.low.value(),self.high.value()],calibration=self.calibration,automatic_ruler=self.auto_scale_info,reviewed=self.reviewed.isChecked(),summary=self.result,roi=self.roi,scale_mm_per_pixel=self.scale,image_sha256=self.analysis_fingerprint,pieces=self.rows)
         (root/'results.json').write_text(json.dumps(metadata,indent=2))
         with (root/'pieces.csv').open('w',newline='') as f:
             fields=['id','length_mm','width_mm','area_mm2','state','edge','included'];w=csv.DictWriter(f,fieldnames=fields,extrasaction='ignore');w.writeheader();w.writerows(self.rows)
@@ -207,7 +241,7 @@ class Window(QMainWindow):
         (root/'report.html').write_text(page,encoding='utf-8');self.status.setText('Saved '+str(root)+' — open report.html to print or save PDF.')
     def closeEvent(self,event):
         self.stop_camera()
-        if self.worker and self.worker.isRunning():self.status.setText('Waiting for analysis to finish before closing.');event.ignore();return
+        if (self.worker and self.worker.isRunning()) or (self.ruler_worker and self.ruler_worker.isRunning()):self.status.setText('Waiting for analysis to finish before closing.');event.ignore();return
         super().closeEvent(event)
 
 if __name__=='__main__':
@@ -216,8 +250,17 @@ if __name__=='__main__':
         output=Path(sys.argv[sys.argv.index('--smoke-test')+1])
         try:
             import ultralytics,torch,onnxruntime
+            from auto_ruler import automatic_ruler
+            assert automatic_ruler(np.full((180,300,3),255,np.uint8)) is None
+            ruler=np.full((300,600,3),255,np.uint8)
+            for x in range(100,421,8):cv2.line(ruler,(x,40),(x,60),(0,0,0),2)
+            cv2.line(ruler,(80,40),(450,40),(0,0,0),2)
+            for i,x in enumerate([100,180,260,340,420]):cv2.putText(ruler,str(i),(x-9,105),cv2.FONT_HERSHEY_SIMPLEX,.8,(0,0,0),2,cv2.LINE_AA)
+            cv2.putText(ruler,'cm',(460,105),cv2.FONT_HERSHEY_SIMPLEX,.8,(0,0,0),2,cv2.LINE_AA)
+            ruler_result=automatic_ruler(ruler)
+            assert ruler_result is not None and abs(ruler_result['mm_per_pixel']-.125)<.01
             im=np.full((240,320,3),255,np.uint8);cv2.rectangle(im,(60,50),(160,100),(0,0,0),-1)
-            window.auto.setChecked(False);assert Path(window.model_path).is_file();window.set_image(im,'Packaged smoke sample');window.whole();window.area_image=im;window.polys=baseline(im);window.scale=(.5,.5);window.update_results();app.processEvents()
+            window.auto_scale.setChecked(False);window.auto.setChecked(False);assert Path(window.model_path).is_file();window.set_image(im,'Packaged smoke sample');window.whole();window.area_image=im;window.polys=baseline(im);window.scale=(.5,.5);window.update_results();app.processEvents()
             assert window.result['count']==1 and window.result['in range']==1
             base=Path(getattr(sys,'_MEIPASS',Path(__file__).resolve().parent));sample=cv2.imread(str(base/'testdata'/'E_real.jpg'));assert sample is not None
             window.set_image(sample,'Real sample regression');window.area_image=sample.copy()

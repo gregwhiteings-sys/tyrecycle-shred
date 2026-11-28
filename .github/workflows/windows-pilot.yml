@@ -27,14 +27,15 @@ jobs:
         run: |
           python -u tests.py
           python -u model_count_test.py
+          python -u auto_ruler_test.py
       - name: Build portable app
-        run: python -m PyInstaller --noconfirm --clean --onedir --windowed --add-data "models;models" --add-data "testdata;testdata" --name TyreShredLab --collect-all ultralytics --collect-binaries onnxruntime --exclude-module onnxruntime.quantization --exclude-module PySide6 --exclude-module PyQt6 --collect-all cv2 --copy-metadata ultralytics app.py
+        run: python -m PyInstaller --noconfirm --clean --onedir --windowed --add-data "models;models" --add-data "testdata;testdata" --name TyreShredLab --collect-all rapidocr_onnxruntime --collect-all ultralytics --collect-binaries onnxruntime --exclude-module onnxruntime.quantization --exclude-module PySide6 --exclude-module PyQt6 --collect-all cv2 --copy-metadata ultralytics app.py
       - name: Test packaged imports and GUI
         shell: pwsh
         run: |
           $output = Join-Path $PWD 'packaged_smoke.json'
           $process = Start-Process -FilePath 'dist\TyreShredLab\TyreShredLab.exe' -ArgumentList @('--smoke-test', $output) -PassThru
-          if (-not $process.WaitForExit(90000)) { $process.Kill(); throw 'Packaged smoke timed out' }
+          if (-not $process.WaitForExit(180000)) { $process.Kill(); throw 'Packaged smoke timed out' }
           if ($process.ExitCode -ne 0) { throw "Packaged app failed: $($process.ExitCode)" }
           $result = Get-Content $output -Raw | ConvertFrom-Json
           if (-not $result.passed) { throw 'Packaged check did not pass' }

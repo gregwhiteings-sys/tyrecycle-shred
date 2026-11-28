@@ -5,7 +5,7 @@ import cv2
 from PyQt5.QtWidgets import QApplication
 from PyQt5.QtCore import QEventLoop,QTimer
 from app import Window
-app=QApplication([]);w=Window();errors=[]
+app=QApplication([]);w=Window();w.auto_scale.setChecked(False);errors=[]
 w.failed=lambda message:errors.append(message)
 for name,low,high in [('E_real.jpg',130,180),('G_real.jpg',25,42)]:
     im=cv2.imread(str(Path('testdata')/name));assert im is not None

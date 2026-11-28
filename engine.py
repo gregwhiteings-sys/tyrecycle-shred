@@ -49,12 +49,15 @@ def analyse(polys,shape,scale=None,limits=(45,55),exclude_edges=True):
     summary['percent_in_range']=100*summary['in range']/len(included) if scale and included else None
     return rows,summary
 
-COLORS={'in range':(70,220,80),'undersize':(0,190,255),'oversize':(70,70,255),'uncalibrated':(210,210,210),'edge excluded':(130,130,130)}
+COLORS={'in range':(70,220,80),'undersize':(0,190,255),'oversize':(70,70,255),'uncalibrated':(255,220,0),'edge excluded':(130,130,130)}
 def render(image,rows):
     out=image.copy()
     for r in rows:
         c=np.asarray(r['poly'],np.int32).reshape(-1,1,2);color=COLORS[r['state']]
-        cv2.polylines(out,[c],True,color,2);x,y,w,h=cv2.boundingRect(c)
+        if r['included']:
+            overlay=out.copy();cv2.fillPoly(overlay,[c],color);cv2.addWeighted(overlay,.22,out,.78,0,out)
+        cv2.polylines(out,[c],True,color,3);x,y,w,h=cv2.boundingRect(c)
+        cv2.rectangle(out,(x,y),(x+w,y+h),color,1)
         text=f"{r['id']}: {r['length_mm']:.1f} mm" if r['length_mm'] is not None else f"{r['id']}"
         cv2.putText(out,text,(x,max(12,y-3)),cv2.FONT_HERSHEY_SIMPLEX,.40,(0,0,0),3,cv2.LINE_AA)
         cv2.putText(out,text,(x,max(12,y-3)),cv2.FONT_HERSHEY_SIMPLEX,.40,color,1,cv2.LINE_AA)

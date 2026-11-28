@@ -1,3 +1,11 @@
+## Count first — no calibration required
+
+Open a photo or capture a camera frame. Segmentation runs automatically over the photo and shows bright numbered masks, boxes and a large piece count. No ruler taps or area selection are needed to count. Optional area controls restrict the count to the sheet when the background is visible. The default count includes edge pieces; switch on boundary exclusion to count only complete pieces.
+
+To measure sizes, expand **Add measurements in mm**. Enter the distance between two ruler ticks, then tap those marks. The existing detections are measured without clearing the count. Alternatively enter the known sheet dimensions and tap four corners to correct perspective and rerun detection.
+
+Detection errors and zero detections are displayed explicitly. Review the numbered outlines before reporting. This update changes the workflow and display; the model weights remain the same trained segmentation pilot.
+
 ## Automatic trained-model workflow
 
 The bundled models/best.pt is Greg's trained Colab pilot. It is selected automatically at confidence 0.40. No model download or manual selection is required.

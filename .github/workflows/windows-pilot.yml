@@ -24,9 +24,11 @@ jobs:
           python -m pip install torch==2.6.0 torchvision==0.21.0 --index-url https://download.pytorch.org/whl/cpu
           python -m pip install -r requirements-ai.txt pyinstaller
       - name: Test calibration, dimensions and GUI
-        run: python -u tests.py
+        run: |
+          python -u tests.py
+          python -u model_count_test.py
       - name: Build portable app
-        run: python -m PyInstaller --noconfirm --clean --onedir --windowed --add-data "models;models" --name TyreShredLab --collect-all ultralytics --collect-binaries onnxruntime --exclude-module onnxruntime.quantization --exclude-module PySide6 --exclude-module PyQt6 --collect-all cv2 --copy-metadata ultralytics app.py
+        run: python -m PyInstaller --noconfirm --clean --onedir --windowed --add-data "models;models" --add-data "testdata;testdata" --name TyreShredLab --collect-all ultralytics --collect-binaries onnxruntime --exclude-module onnxruntime.quantization --exclude-module PySide6 --exclude-module PyQt6 --collect-all cv2 --copy-metadata ultralytics app.py
       - name: Test packaged imports and GUI
         shell: pwsh
         run: |

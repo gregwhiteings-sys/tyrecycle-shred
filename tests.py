@@ -27,16 +27,19 @@ w.scale=(.5,.5);w.clear_scale();assert w.scale==(.5,.5);w.worker=None
 w.close();app.processEvents()
 print('PASS calibrated dimensions, exact grade limits, no invented mm, edge exclusion, invalid geometry, baseline segmentation and GUI calibration reset')
 
+
 assert w.model_path.endswith('best.pt') and Path(w.model_path).is_file()
 assert w.conf.value()==.4
-w=Window();w.auto.setChecked(False);w.set_image(image,'guided ruler')
+w=Window();w.auto.setChecked(False);w.set_image(image,'ruler after count')
+w.area_image=image.copy();w.polys=baseline(image);w.update_results()
+assert w.result['count']==1 and w.scale is None
 w.ruler_mm.setValue(100);w.start('ruler');w.tap(10,10);w.tap(210,10)
-assert w.scale==(.5,.5) and w.mode=='area'
-w.tap(20,20);w.tap(250,220);assert w.roi==(20,20,250,220)
-calls=[];w.run=lambda:calls.append(w.roi);w.auto.setChecked(True);w.whole();app.processEvents()
-assert len(calls)==1
-w.set_image(image,'next');assert w.scale is None and w.roi is None
+assert w.scale==(.5,.5) and w.mode is None and w.result['count']==1
+assert w.result['in range']==1 and len(w.polys)==1
+calls=[];w.run=lambda:calls.append(w.roi);w.auto.setChecked(True)
+w.set_image(image,'new');app.processEvents()
+assert calls==[(0,0,300,250)] and w.scale is None
 w.start('sheet')
 for point in [(10,10),(290,10),(290,240),(10,240)]:w.tap(*point)
 app.processEvents();assert len(calls)==2 and w.roi==(0,0,1000,1000)
-w.close();print('PASS bundled model, 40% confidence, guided ruler/area, automatic analysis, sheet correction and new-photo reset')
+w.close();print('PASS count-on-open without scale, ruler preserves detections, sheet analysis and new-photo reset')

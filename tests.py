@@ -20,5 +20,8 @@ from PyQt5.QtWidgets import QApplication
 from app import Window
 app=QApplication([]);w=Window();w.set_image(image,'test');w.whole();w.area_image=image.copy();w.polys=baseline(image);w.scale=(.5,.5);w.update_results();assert w.result['count']==1 and w.result['in range']==1
 w.reviewed.setChecked(True);w.set_image(image,'new capture');assert w.scale is None and w.annotated is None and not w.reviewed.isChecked()
+from types import SimpleNamespace
+w.roi=(10,10,100,100);w.worker=SimpleNamespace(isRunning=lambda:True);w.whole();assert w.roi==(10,10,100,100)
+w.scale=(.5,.5);w.clear_scale();assert w.scale==(.5,.5);w.worker=None
 w.close();app.processEvents()
 print('PASS calibrated dimensions, exact grade limits, no invented mm, edge exclusion, invalid geometry, baseline segmentation and GUI calibration reset')

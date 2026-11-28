@@ -99,7 +99,9 @@ class Window(QMainWindow):
         except Exception as e:QMessageBox.warning(self,'Photo not opened',str(e))
     def open_camera(self):
         if self.worker and self.worker.isRunning():return
-        self.stop_camera();self.capture=cv2.VideoCapture(self.camera_index.value())
+        self.stop_camera()
+        if hasattr(self,'last_frame'):del self.last_frame
+        self.capture=cv2.VideoCapture(self.camera_index.value())
         if not self.capture.isOpened():self.stop_camera();QMessageBox.warning(self,'Camera unavailable','Check the camera number and Windows camera permission.');return
         self.timer.start(80);self.status.setText('Live preview. Place the sample, then click Capture frame before calibration and analysis.')
     def camera_tick(self):
@@ -131,8 +133,10 @@ class Window(QMainWindow):
                 self.roi=(x1,y1,x2,y2);self.mode=None;self.polys=[];self.area_image=None;self.annotated=None;self.reviewed.setChecked(False);self.status.setText('Area selected. Click Analyse pieces.');cv2.rectangle(show,(x1,y1),(x2,y2),(255,180,60),2);self.canvas.display(show)
         except Exception as e:self.mode=None;QMessageBox.warning(self,'Check selection',str(e))
     def clear_scale(self):
+        if self.worker and self.worker.isRunning():return
         self.scale=None;self.calibration='Not calibrated';self.scale_label.setText('No scale: counting only.');self.invalidate()
     def whole(self):
+        if self.worker and self.worker.isRunning():return
         if self.image is not None and not self.timer.isActive():self.roi=(0,0,self.image.shape[1],self.image.shape[0]);self.polys=[];self.area_image=None;self.annotated=None;self.reviewed.setChecked(False);self.canvas.display(self.image,True);self.status.setText('Whole photo selected. Rulers may become false pieces in threshold preview; select a smaller area if needed.')
     def load_model(self):
         if self.worker and self.worker.isRunning():return
@@ -142,7 +146,7 @@ class Window(QMainWindow):
         if self.image is None or self.roi is None or self.timer.isActive():QMessageBox.information(self,'Select area','Capture a frame, then select the area to count first.');return
         if self.low.value()>self.high.value():QMessageBox.warning(self,'Limits','The lower limit must not exceed the upper limit.');return
         if self.worker and self.worker.isRunning():return
-        x1,y1,x2,y2=self.roi;self.area_image=self.image[y1:y2,x1:x2].copy();self.reviewed.setChecked(False);self.run_button.setEnabled(False);self.status.setText('Analysing the frozen sample…')
+        x1,y1,x2,y2=self.roi;self.area_image=self.image[y1:y2,x1:x2].copy();self.polys=[];self.annotated=None;self.reviewed.setChecked(False);self.run_button.setEnabled(False);self.status.setText('Analysing the frozen sample…')
         self.worker=SegmentThread(self.area_image.copy(),self.model_path,self.conf.value(),self.threshold.value(),self.minarea.value());self.worker.ready.connect(self.received);self.worker.failed.connect(self.failed);self.worker.finished.connect(lambda:self.run_button.setEnabled(True));self.worker.start()
     def received(self,polys,name):
         self.polys=polys;self.engine_name=name;self.model_label.setText(name);self.analysis_fingerprint=hashlib.sha256(self.area_image.tobytes()).hexdigest();self.update_results();self.status.setText('Review every outline. Delete false pieces, or draw missing/corrected outlines. No customer acceptance is automatic.')

@@ -37,7 +37,7 @@ Lay pieces flat, separated, on a clean contrasting sheet. Avoid glare, shadows a
 
 The graded value is the **longest side of the smallest rotated bounding rectangle around the visible piece**. Width is the other side. The app also reports visible projected area. This is a 2D image measurement; it is not a sieve test, mass measurement or certified acceptance test. Fine exposed wires and ambiguous/overlapping pieces require outline review. Overall batch pass/fail is deliberately not automatic: no allowed out-of-range percentage has been supplied.
 
-The supplied seven photographs have no verified numerical size ground truth and include repeated layouts. No accuracy claim or mm certificate is possible from these photos alone. Validate the trained model with new real layouts and several manually measured pieces before issuing production quality reports.
+The supplied pilot photographs have no verified numerical size ground truth and include repeated layouts. No accuracy claim or mm certificate is possible from these photos alone. Validate the trained model with new real layouts and several manually measured pieces before issuing production quality reports.
 
 ## Dataset/Colab
 

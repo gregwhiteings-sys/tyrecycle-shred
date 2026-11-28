@@ -19,7 +19,7 @@ try:perspective(image,[(10,10),(290,240),(290,10),(10,240)],1000,1000);raise Ass
 except ValueError:pass
 from PyQt5.QtWidgets import QApplication
 from app import Window
-app=QApplication([]);w=Window();w.auto.setChecked(False);w.set_image(image,'test');w.whole();w.area_image=image.copy();w.polys=baseline(image);w.scale=(.5,.5);w.update_results();assert w.result['count']==1 and w.result['in range']==1
+app=QApplication([]);w=Window();w.auto_scale.setChecked(False);w.auto.setChecked(False);w.set_image(image,'test');w.whole();w.area_image=image.copy();w.polys=baseline(image);w.scale=(.5,.5);w.update_results();assert w.result['count']==1 and w.result['in range']==1
 w.reviewed.setChecked(True);w.set_image(image,'new capture');assert w.scale is None and w.annotated is None and not w.reviewed.isChecked()
 from types import SimpleNamespace
 w.roi=(10,10,100,100);w.worker=SimpleNamespace(isRunning=lambda:True);w.whole();assert w.roi==(10,10,100,100)
@@ -30,7 +30,7 @@ print('PASS calibrated dimensions, exact grade limits, no invented mm, edge excl
 
 assert w.model_path.endswith('best.pt') and Path(w.model_path).is_file()
 assert w.conf.value()==.4
-w=Window();w.auto.setChecked(False);w.set_image(image,'ruler after count')
+w=Window();w.auto_scale.setChecked(False);w.auto.setChecked(False);w.set_image(image,'ruler after count')
 w.area_image=image.copy();w.polys=baseline(image);w.update_results()
 assert w.result['count']==1 and w.scale is None
 w.ruler_mm.setValue(100);w.start('ruler');w.tap(10,10);w.tap(210,10)

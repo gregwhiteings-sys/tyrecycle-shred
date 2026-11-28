@@ -1,3 +1,9 @@
+## Automatic metric-ruler reading
+
+Photo/camera captures now start a background ruler check alongside piece counting. The reader requires at least four consistent numeric markings, explicit nearby cm/mm units, and visible ruler edges/ticks. It rejects conflicting scales and does not guess units. Successful readings apply an approximate global mm/pixel scale to the detected pieces. The status explains the result; unclear readings retain count-only mode and the existing two-tap ruler fallback.
+
+A single ruler does not correct sheet perspective or raised/curled pieces. For tilted photos use the known-sheet four-corner option. Verify physical measurements during pilot use. OCR works offline using bundled models; photos are not uploaded.
+
 ## Count first — no calibration required
 
 Open a photo or capture a camera frame. Segmentation runs automatically over the photo and shows bright numbered masks, boxes and a large piece count. No ruler taps or area selection are needed to count. Optional area controls restrict the count to the sheet when the background is visible. The default count includes edge pieces; switch on boundary exclusion to count only complete pieces.

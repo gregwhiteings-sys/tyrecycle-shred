@@ -7,6 +7,11 @@ from PyQt5.QtGui import QImage,QPixmap,QPainter
 from PyQt5.QtWidgets import *
 from engine import baseline,analyse,render,ruler_scale,perspective
 
+def bundled_model():
+    base=Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent))
+    path=base/'models'/'best.pt'
+    return str(path) if path.is_file() else ''
+
 class Canvas(QGraphicsView):
     clicked=pyqtSignal(float,float)
     def __init__(self):
@@ -43,13 +48,13 @@ class SegmentThread(QThread):
 class Window(QMainWindow):
     def __init__(self):
         super().__init__();self.setWindowTitle('TyreShred Lab — product sample trial');self.resize(1366,880)
-        self.image=None;self.area_image=None;self.annotated=None;self.scale=None;self.roi=None;self.mode=None;self.points=[];self.polys=[];self.worker=None;self.capture=None;self.model_path='';self.engine_name='';self.source_name='';self.calibration='Not calibrated';self.analysis_fingerprint=None
+        self.image=None;self.area_image=None;self.annotated=None;self.scale=None;self.roi=None;self.mode=None;self.points=[];self.polys=[];self.worker=None;self.capture=None;self.model_path=bundled_model();self.engine_name='';self.source_name='';self.calibration='Not calibrated';self.analysis_fingerprint=None
         self.setStyleSheet('QWidget{background:#11151b;color:#edf3f8;font:13px "Segoe UI";} QPushButton,QComboBox,QSpinBox,QDoubleSpinBox{background:#252e38;border:1px solid #82919e;padding:7px;border-radius:5px;} QPushButton:disabled{color:#77818b;} QLabel#heading{font-size:22px;font-weight:800;} QTableWidget{background:#171e26;gridline-color:#45515e;}')
         host=QWidget();self.setCentralWidget(host);outer=QVBoxLayout(host);title=QLabel('TYRESHRED LAB  |  Product sample testing');title.setObjectName('heading');outer.addWidget(title)
         first=QHBoxLayout();outer.addLayout(first)
         for name,fn in [('Open photo',self.open_photo),('Live camera',self.open_camera),('Capture frame',self.freeze_camera),('Load trained model',self.load_model)]:self.button(first,name,fn)
         self.camera_index=QSpinBox();self.camera_index.setRange(0,20);first.addWidget(QLabel('Camera'));first.addWidget(self.camera_index)
-        self.model_label=QLabel('Threshold preview — no trained AI model loaded');outer.addWidget(self.model_label)
+        self.model_label=QLabel('AI ready — trained tyre-piece model loaded automatically' if self.model_path else 'Threshold preview — no trained AI model loaded');outer.addWidget(self.model_label)
         split=QSplitter();outer.addWidget(split,1);self.canvas=Canvas();self.canvas.clicked.connect(self.tap);split.addWidget(self.canvas)
         side=QWidget();sl=QVBoxLayout(side);side_scroll=QScrollArea();side_scroll.setWidgetResizable(True);side_scroll.setMinimumWidth(430);side_scroll.setWidget(side);split.addWidget(side_scroll);split.setSizes([900,450])
         sl.addWidget(QLabel('1  Choose product and limits (mm)'))
@@ -57,24 +62,26 @@ class Window(QMainWindow):
         self.low=QDoubleSpinBox();self.high=QDoubleSpinBox()
         for w,v in [(self.low,45),(self.high,55)]:w.setRange(0,10000);w.setValue(v);w.setDecimals(1);f.addWidget(w)
         sl.addLayout(f);self.grade.currentTextChanged.connect(self.change_grade);self.low.valueChanged.connect(self.invalidate);self.high.valueChanged.connect(self.invalidate)
-        sl.addWidget(QLabel('2  Set scale: ruler OR known sheet'))
+        self.guide=QLabel('2  Choose a scale method. Ruler: enter the distance between two ticks, then tap them. Known sheet: enter its actual dimensions and tap four corners.');self.guide.setWordWrap(True);sl.addWidget(self.guide)
         f=QHBoxLayout();self.ruler_mm=QDoubleSpinBox();self.ruler_mm.setRange(.1,5000);self.ruler_mm.setValue(100);self.ruler_mm.setSuffix(' mm between taps');f.addWidget(self.ruler_mm);self.button(f,'Tap ruler twice',lambda:self.start('ruler'));sl.addLayout(f)
         f=QHBoxLayout();self.sheet_w=QDoubleSpinBox();self.sheet_h=QDoubleSpinBox()
         for w in [self.sheet_w,self.sheet_h]:w.setRange(10,3000);w.setValue(1000);w.setSuffix(' mm');f.addWidget(w)
         sl.addLayout(f);f=QHBoxLayout();self.button(f,'Tap 4 sheet corners',lambda:self.start('sheet'));self.button(f,'Clear scale',self.clear_scale);sl.addLayout(f)
         self.scale_label=QLabel('No scale: counting only. No millimetres will be invented.');self.scale_label.setWordWrap(True);sl.addWidget(self.scale_label)
-        sl.addWidget(QLabel('3  Select area to count (exclude ruler)'))
+        sl.addWidget(QLabel('3  Select sample area — analysis starts automatically'))
         f=QHBoxLayout();self.button(f,'Tap 2 area corners',lambda:self.start('area'));self.button(f,'Use whole photo',self.whole);sl.addLayout(f)
         self.edge=QCheckBox('Exclude pieces cut by area boundary');self.edge.setChecked(True);self.edge.toggled.connect(self.invalidate);sl.addWidget(self.edge)
-        f=QHBoxLayout();self.conf=QDoubleSpinBox();self.conf.setRange(.01,.99);self.conf.setSingleStep(.05);self.conf.setValue(.25);f.addWidget(QLabel('AI confidence'));f.addWidget(self.conf);sl.addLayout(f)
+        f=QHBoxLayout();self.conf=QDoubleSpinBox();self.conf.setRange(.01,.99);self.conf.setSingleStep(.05);self.conf.setValue(.40);f.addWidget(QLabel('AI confidence'));f.addWidget(self.conf);sl.addLayout(f)
         f=QHBoxLayout();self.threshold=QSpinBox();self.threshold.setRange(1,254);self.threshold.setValue(150);self.minarea=QSpinBox();self.minarea.setRange(1,10000);self.minarea.setValue(50);f.addWidget(QLabel('Preview dark threshold / min pixels'));f.addWidget(self.threshold);f.addWidget(self.minarea);sl.addLayout(f)
-        f=QHBoxLayout();self.run_button=self.button(f,'4  Analyse pieces',self.run);self.button(f,'Fit image',lambda:self.canvas.fitInView(self.canvas.scene_.sceneRect(),Qt.KeepAspectRatio));sl.addLayout(f)
+        self.auto=QCheckBox('Analyse automatically when sample area is ready');self.auto.setChecked(True);sl.addWidget(self.auto)
+        f=QHBoxLayout();self.run_button=self.button(f,'Analyse again',self.run);self.button(f,'Fit image',lambda:self.canvas.fitInView(self.canvas.scene_.sceneRect(),Qt.KeepAspectRatio));sl.addLayout(f)
         self.summary=QLabel('Open a photo or capture a camera frame.');self.summary.setWordWrap(True);sl.addWidget(self.summary)
         self.table=QTableWidget(0,4);self.table.setHorizontalHeaderLabels(['Piece','Length mm','Width mm','Check']);self.table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch);self.table.setSelectionBehavior(QAbstractItemView.SelectRows);self.table.setEditTriggers(QAbstractItemView.NoEditTriggers);sl.addWidget(self.table,1)
         f=QHBoxLayout();self.button(f,'Delete selected piece',self.delete);self.button(f,'Draw piece outline',lambda:self.start('polygon'));self.button(f,'Finish outline',self.finish_polygon);sl.addLayout(f)
         self.reviewed=QCheckBox('I have checked the outlines and calibration');sl.addWidget(self.reviewed);self.export_button=QPushButton('5  Save image, CSV and customer report');self.export_button.clicked.connect(self.export);sl.addWidget(self.export_button)
         self.status=QLabel('Wheel to zoom; drag to pan. Green = within range; amber = below; red = above; grey = uncalibrated/excluded.');self.status.setWordWrap(True);outer.addWidget(self.status)
         self.timer=QTimer(self);self.timer.timeout.connect(self.camera_tick)
+        self.guide.setText('Start: open a photo or capture a camera frame. The trained model is ready. Then set the ruler or known-sheet scale.')
     def button(self,layout,text,fn):
         b=QPushButton(text);b.clicked.connect(fn);layout.addWidget(b);return b
     def invalidate(self,*a):
@@ -86,7 +93,7 @@ class Window(QMainWindow):
         self.timer.stop()
         if self.capture is not None:self.capture.release();self.capture=None
     def set_image(self,image,name):
-        self.image=image.copy();self.source_name=name;self.scale=None;self.calibration='Not calibrated';self.roi=None;self.mode=None;self.points=[];self.polys=[];self.area_image=None;self.annotated=None;self.analysis_fingerprint=None;self.table.setRowCount(0);self.reviewed.setChecked(False);self.scale_label.setText('No scale: counting only.');self.canvas.display(image,True);self.summary.setText('Set scale, then select the area.');self.status.setText('Scale is reset for each new photo/capture. Existing images are never silently reused for calibration.')
+        self.image=image.copy();self.source_name=name;self.scale=None;self.calibration='Not calibrated';self.roi=None;self.mode=None;self.points=[];self.polys=[];self.area_image=None;self.annotated=None;self.analysis_fingerprint=None;self.table.setRowCount(0);self.reviewed.setChecked(False);self.scale_label.setText('No scale: counting only.');self.canvas.display(image,True);self.summary.setText('Photo ready. Set the scale using the ruler or known sheet.');self.guide.setText('Next: enter the ruler distance and tap two ticks, OR enter the actual sheet dimensions and tap its four corners.');self.status.setText('Scale is reset for each new photo/capture. Existing images are never silently reused for calibration.')
     def open_photo(self):
         if self.worker and self.worker.isRunning():return
         path,_=QFileDialog.getOpenFileName(self,'Open photo','','Photos (*.jpg *.jpeg *.png *.webp *.bmp)')
@@ -124,20 +131,23 @@ class Window(QMainWindow):
         self.canvas.display(show)
         try:
             if self.mode=='ruler' and len(self.points)==2:
-                s=ruler_scale(self.points,self.ruler_mm.value());self.scale=(s,s);self.calibration=f'Ruler: {self.ruler_mm.value():g} mm / {np.linalg.norm(np.array(self.points[1])-self.points[0]):.2f} pixels. Approximate global scale; perspective is not corrected.';self.scale_label.setText(self.calibration);self.mode=None;self.polys=[];self.area_image=None;self.annotated=None;self.reviewed.setChecked(False)
+                s=ruler_scale(self.points,self.ruler_mm.value());self.scale=(s,s);self.calibration=f'Ruler: {self.ruler_mm.value():g} mm / {np.linalg.norm(np.array(self.points[1])-self.points[0]):.2f} pixels. Approximate global scale; perspective is not corrected.';self.scale_label.setText(self.calibration);self.mode=None;self.polys=[];self.area_image=None;self.annotated=None;self.reviewed.setChecked(False);self.guide.setText('Scale set. Now tap two opposite corners around the pieces, keeping the ruler outside.');self.start('area')
             elif self.mode=='sheet' and len(self.points)==4:
-                self.image,sx,sy=perspective(self.image,self.points,self.sheet_w.value(),self.sheet_h.value());self.scale=(sx,sy);self.calibration=f'Four-corner correction: actual sheet {self.sheet_w.value():g} × {self.sheet_h.value():g} mm';self.scale_label.setText(self.calibration);self.roi=None;self.polys=[];self.area_image=None;self.annotated=None;self.reviewed.setChecked(False);self.mode=None;self.canvas.display(self.image,True);self.status.setText('Perspective corrected. Now select the area to count.')
+                self.image,sx,sy=perspective(self.image,self.points,self.sheet_w.value(),self.sheet_h.value());self.scale=(sx,sy);self.calibration=f'Four-corner correction: actual sheet {self.sheet_w.value():g} × {self.sheet_h.value():g} mm';self.scale_label.setText(self.calibration);self.roi=None;self.polys=[];self.area_image=None;self.annotated=None;self.reviewed.setChecked(False);self.mode=None;self.canvas.display(self.image,True);self.status.setText('Sheet corrected. Analysing the sheet automatically.');self.whole()
             elif self.mode=='area' and len(self.points)==2:
                 p=np.array(self.points);x1,y1=np.floor(p.min(0)).astype(int);x2,y2=np.ceil(p.max(0)).astype(int)
                 if x2-x1<20 or y2-y1<20:raise ValueError('Select a larger area.')
-                self.roi=(x1,y1,x2,y2);self.mode=None;self.polys=[];self.area_image=None;self.annotated=None;self.reviewed.setChecked(False);self.status.setText('Area selected. Click Analyse pieces.');cv2.rectangle(show,(x1,y1),(x2,y2),(255,180,60),2);self.canvas.display(show)
+                self.roi=(x1,y1,x2,y2);self.mode=None;self.polys=[];self.area_image=None;self.annotated=None;self.reviewed.setChecked(False);self.status.setText('Area selected.');self.guide.setText('Area ready. Review the coloured outlines after analysis.');cv2.rectangle(show,(x1,y1),(x2,y2),(255,180,60),2);self.canvas.display(show);self.queue_analysis()
         except Exception as e:self.mode=None;QMessageBox.warning(self,'Check selection',str(e))
     def clear_scale(self):
         if self.worker and self.worker.isRunning():return
         self.scale=None;self.calibration='Not calibrated';self.scale_label.setText('No scale: counting only.');self.invalidate()
     def whole(self):
         if self.worker and self.worker.isRunning():return
-        if self.image is not None and not self.timer.isActive():self.roi=(0,0,self.image.shape[1],self.image.shape[0]);self.polys=[];self.area_image=None;self.annotated=None;self.reviewed.setChecked(False);self.canvas.display(self.image,True);self.status.setText('Whole photo selected. Rulers may become false pieces in threshold preview; select a smaller area if needed.')
+        if self.image is not None and not self.timer.isActive():self.roi=(0,0,self.image.shape[1],self.image.shape[0]);self.polys=[];self.area_image=None;self.annotated=None;self.reviewed.setChecked(False);self.canvas.display(self.image,True);self.status.setText('Whole photo selected. Keep rulers outside the sample area.');self.queue_analysis()
+    def queue_analysis(self):
+        if self.auto.isChecked():
+            QTimer.singleShot(0,self.run)
     def load_model(self):
         if self.worker and self.worker.isRunning():return
         path,_=QFileDialog.getOpenFileName(self,'Select the trained Colab segmentation model','','Models (*.pt *.onnx)')
@@ -195,8 +205,10 @@ if __name__=='__main__':
         try:
             import ultralytics,torch,onnxruntime
             im=np.full((240,320,3),255,np.uint8);cv2.rectangle(im,(60,50),(160,100),(0,0,0),-1)
-            window.set_image(im,'Packaged smoke sample');window.whole();window.area_image=im;window.polys=baseline(im);window.scale=(.5,.5);window.update_results();app.processEvents()
+            window.auto.setChecked(False);assert Path(window.model_path).is_file();window.set_image(im,'Packaged smoke sample');window.whole();window.area_image=im;window.polys=baseline(im);window.scale=(.5,.5);window.update_results();app.processEvents()
             assert window.result['count']==1 and window.result['in range']==1
+            probe=SegmentThread(im,window.model_path,.4,150,50);verified=[];errors=[];probe.ready.connect(lambda polys,name:verified.append(name));probe.failed.connect(errors.append);probe.run()
+            assert verified and not errors, str(errors)
             output.write_text(json.dumps(dict(passed=True,count=1,ultralytics=ultralytics.__version__,torch=torch.__version__,onnxruntime=onnxruntime.__version__)))
             window.close();sys.exit(0)
         except Exception as e:

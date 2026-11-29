@@ -9,8 +9,18 @@ from engine import baseline,analyse,render,ruler_scale,perspective
 
 def bundled_model():
     base=Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent))
-    path=base/'models'/'best.pt'
+    from model_bundle import ensure_model
+    path=ensure_model(base/'models')
     return str(path) if path.is_file() else ''
+
+def model_settings(path):
+    try:
+        info=json.loads(Path(path).with_name('model_info.json').read_text())
+        confidence=float(info.get('default_confidence',.4))
+        if not .01 <= confidence <= .99: raise ValueError('Invalid confidence')
+        return info.get('model_name',Path(path).name),confidence
+    except (OSError,ValueError,TypeError):
+        return Path(path).name,.4
 
 class Canvas(QGraphicsView):
     clicked=pyqtSignal(float,float)
@@ -41,7 +51,7 @@ class SegmentThread(QThread):
                 r=model.predict(self.image,imgsz=size,conf=self.conf,iou=.5,batch=1,max_det=1000,retina_masks=True,device='cpu',verbose=False)[0]
                 if r.masks is None:polys=[]
                 else:polys=[p.astype(np.float32) for p in r.masks.xy if len(p)>=3]
-                self.ready.emit(polys,'Trained segmentation model: '+Path(self.path).name)
+                self.ready.emit(polys,'Trained segmentation model: '+model_settings(self.path)[0])
             else:self.ready.emit(baseline(self.image,self.threshold,self.min_area),'Threshold preview — no trained AI model loaded')
         except Exception as ex:self.failed.emit(str(ex))
 
@@ -67,7 +77,7 @@ class Window(QMainWindow):
         first=QHBoxLayout();outer.addLayout(first)
         for name,fn in [('Open photo',self.open_photo),('Try sample photo',self.open_sample),('Live camera',self.open_camera),('Capture frame',self.freeze_camera)]:self.button(first,name,fn)
         self.camera_index=QSpinBox();self.camera_index.setRange(0,20);first.addWidget(QLabel('Camera'));first.addWidget(self.camera_index)
-        self.model_label=QLabel('AI ready — trained tyre-piece model loaded automatically' if self.model_path else 'Threshold preview — no trained AI model loaded');outer.addWidget(self.model_label)
+        self.model_label=QLabel('AI ready — '+model_settings(self.model_path)[0]+' loaded automatically' if self.model_path else 'Threshold preview — no trained AI model loaded');outer.addWidget(self.model_label)
         split=QSplitter();outer.addWidget(split,1);self.canvas=Canvas();self.canvas.clicked.connect(self.tap);split.addWidget(self.canvas)
         side=QWidget();sl=QVBoxLayout(side);side_scroll=QScrollArea();side_scroll.setWidgetResizable(True);side_scroll.setMinimumWidth(430);side_scroll.setWidget(side);split.addWidget(side_scroll);split.setSizes([900,450])
         self.count_label=QLabel('PIECES ON SHEET: —');self.count_label.setStyleSheet('font-size:26px;font-weight:800;color:#42d9ed;padding:12px;');self.count_label.setWordWrap(True);sl.addWidget(self.count_label)
@@ -89,9 +99,9 @@ class Window(QMainWindow):
         sl.addWidget(QLabel('Optional: restrict the count to part of the photo'))
         f=QHBoxLayout();self.button(f,'Tap 2 area corners',lambda:self.start('area'));self.button(f,'Use whole photo',self.whole);sl.addLayout(f)
         options_toggle=QCheckBox('Advanced detection settings');sl.addWidget(options_toggle);options=QWidget();options_layout=sl;sl=QVBoxLayout(options);options_layout.addWidget(options);options.hide();options_toggle.toggled.connect(options.setVisible)
-        load_row=QHBoxLayout();self.button(load_row,'Change trained model',self.load_model);sl.addLayout(load_row)
+        load_row=QHBoxLayout();self.button(load_row,'Change trained model',self.load_model);self.button(load_row,'Use previous pilot',self.use_previous_model);sl.addLayout(load_row)
         self.edge=QCheckBox('Exclude pieces cut by area boundary');self.edge.setChecked(False);self.edge.toggled.connect(self.invalidate);sl.addWidget(self.edge)
-        f=QHBoxLayout();self.conf=QDoubleSpinBox();self.conf.setRange(.01,.99);self.conf.setSingleStep(.05);self.conf.setValue(.40);f.addWidget(QLabel('AI confidence'));f.addWidget(self.conf);sl.addLayout(f)
+        f=QHBoxLayout();self.conf=QDoubleSpinBox();self.conf.setRange(.01,.99);self.conf.setSingleStep(.05);self.conf.setValue(model_settings(self.model_path)[1]);f.addWidget(QLabel('AI confidence'));f.addWidget(self.conf);sl.addLayout(f)
         f=QHBoxLayout();self.threshold=QSpinBox();self.threshold.setRange(1,254);self.threshold.setValue(150);self.minarea=QSpinBox();self.minarea.setRange(1,10000);self.minarea.setValue(50);f.addWidget(QLabel('Preview dark threshold / min pixels'));f.addWidget(self.threshold);f.addWidget(self.minarea);sl.addLayout(f)
         self.auto=QCheckBox('Detect and count automatically');self.auto.setChecked(True);sl.addWidget(self.auto)
         sl=options_layout
@@ -194,10 +204,18 @@ class Window(QMainWindow):
     def queue_analysis(self):
         if self.auto.isChecked():
             QTimer.singleShot(0,self.run)
+    def select_model(self,path):
+        self.model_path=str(path);name,confidence=model_settings(path)
+        self.conf.setValue(confidence);self.model_label.setText('Selected model: '+name)
+        self.reviewed.setChecked(False);self.queue_analysis()
+    def use_previous_model(self):
+        path=Path(bundled_model()).parent/'previous'/'best.pt'
+        if path.is_file():self.select_model(path)
+        else:QMessageBox.warning(self,'Previous model','Previous pilot model is unavailable.')
     def load_model(self):
         if self.worker and self.worker.isRunning():return
         path,_=QFileDialog.getOpenFileName(self,'Select the trained Colab segmentation model','','Models (*.pt *.onnx)')
-        if path:self.model_path=path;self.model_label.setText('Selected model: '+Path(path).name);self.reviewed.setChecked(False);self.queue_analysis()
+        if path:self.select_model(path)
     def run(self):
         if self.image is None or self.roi is None or self.timer.isActive():QMessageBox.information(self,'Select area','Capture a frame, then select the area to count first.');return
         if self.low.value()>self.high.value():QMessageBox.warning(self,'Limits','The lower limit must not exceed the upper limit.');return
@@ -264,7 +282,7 @@ if __name__=='__main__':
             assert window.result['count']==1 and window.result['in range']==1
             base=Path(getattr(sys,'_MEIPASS',Path(__file__).resolve().parent));sample=cv2.imread(str(base/'testdata'/'E_real.jpg'));assert sample is not None
             window.set_image(sample,'Real sample regression');window.area_image=sample.copy()
-            probe=SegmentThread(sample,window.model_path,.4,150,50);verified=[];errors=[];probe.ready.connect(lambda polys,name:verified.append(len(polys)));probe.ready.connect(window.received);probe.failed.connect(errors.append);probe.run()
+            probe=SegmentThread(sample,window.model_path,window.conf.value(),150,50);verified=[];errors=[];probe.ready.connect(lambda polys,name:verified.append(len(polys)));probe.ready.connect(window.received);probe.failed.connect(errors.append);probe.run()
             assert verified and not errors, str(errors)
             assert 130<=window.result['count']<=180, window.result
             assert str(window.result['count']) in window.count_label.text() and window.annotated is not None

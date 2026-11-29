@@ -1,3 +1,13 @@
+# TyreShred Lab — Master V2 trial update
+
+The supplied Master V2 segmentation model is selected automatically at confidence 0.20, with 1024-pixel inference. Open a photo or capture a frame: numbered outlines and the count appear automatically. Measurement still requires valid ruler or known-sheet calibration.
+
+**Review every outline before issuing a report.** This is a trial replacement, not a demonstrated accuracy improvement. Supplied held-out results: E sheet 147 predicted /154 reference; G main view 34/33; G top view 0/5. A metal-only image produced 24 false detections. Aggregate mask precision 78.6%, recall 84.4% across five test views; only two independent positive layouts. Counts alone can hide misses and false positives. Physical measurement accuracy is not validated.
+
+Click **Use previous pilot** to switch back to the earlier model at confidence 0.40. Click **Change trained model** and select models/best.pt to return to Master V2. A model selection uses the confidence from its adjacent model_info.json. The confidence control remains adjustable. Existing ruler/known-sheet workflows, manual corrections and review-before-export remain available.
+
+The original Colab metrics and dataset summary are in model_review. The summary's trained_model_provided:false describes the dataset release before training, not this app's supplied trained model. The app loads PT by default. The uploaded results ZIP also contains verified ONNX weights with static batch 1, 1024 square input. Repository model parts are assembled and SHA256-verified automatically before packaging; Windows users receive the normal best.pt file.
+
 ## Automatic metric-ruler reading
 
 Photo/camera captures now start a background ruler check alongside piece counting. The reader requires at least four consistent numeric markings, explicit nearby cm/mm units, and visible ruler edges/ticks. It rejects conflicting scales and does not guess units. Successful readings apply an approximate global mm/pixel scale to the detected pieces. The status explains the result; unclear readings retain count-only mode and the existing two-tap ruler fallback.
@@ -10,11 +20,11 @@ Open a photo or capture a camera frame. Segmentation runs automatically over the
 
 To measure sizes, expand **Add measurements in mm**. Enter the distance between two ruler ticks, then tap those marks. The existing detections are measured without clearing the count. Alternatively enter the known sheet dimensions and tap four corners to correct perspective and rerun detection.
 
-Detection errors and zero detections are displayed explicitly. Review the numbered outlines before reporting. This update changes the workflow and display; the model weights remain the same trained segmentation pilot.
+Detection errors and zero detections are displayed explicitly. Review the numbered outlines before reporting. This update changes the workflow and display; the active model is now the Master V2 trial.
 
 ## Automatic trained-model workflow
 
-The bundled models/best.pt is Greg's trained Colab pilot. It is selected automatically at confidence 0.40. No model download or manual selection is required.
+The bundled models/best.pt is Greg's trained Colab pilot. It is selected automatically at confidence 0.20. No model download or manual selection is required.
 
 1. Open a photo or capture a camera frame.
 2. Choose the product. Enter the distance between two ruler ticks and tap them. The app then asks for two sample-area corners; keep the ruler outside. Alternatively enter the actual sheet dimensions and tap its four corners.
@@ -35,8 +45,6 @@ This is a separate tyre-piece sample app, not a replacement for the conveyor Tyr
 - Colour length measurements green/in range, amber/below, red/above; show count, smallest/largest/average and size-check totals. Uncalibrated pieces are grey and have no invented mm values.
 - Exclude boundary-cut pieces by default. Delete a false outline, or draw a missing/corrected one.
 - Save annotated JPEG, selected-area PNG, CSV, JSON and a self-contained customer report HTML (open and Print → Save as PDF).
-
-**No trained shred-piece AI weights are included.** Until a trained model is loaded, the app clearly says *Threshold preview — no trained AI model loaded*. That preview is a dark-piece-on-light-background demonstration, not AI, and can merge touching pieces or detect shadows/dirt/rulers. Colab training is the next step.
 
 ## Start on Windows
 

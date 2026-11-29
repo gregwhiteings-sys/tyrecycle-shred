@@ -41,7 +41,7 @@ app=QApplication([]);w=Window();w.auto.setChecked(False);w.auto_scale.setChecked
 w.set_image(im,'first');w.area_image=im.copy();w.polys=[np.array([[20,150],[100,150],[100,180],[20,180]],np.float32)]
 w.update_results();count=w.result['count'];revision=w.photo_revision;scale_revision=w.scale_revision
 w.ruler_received(candidate,'',revision,scale_revision)
-assert w.scale==(.125,.125) and w.result['count']==count
+assert np.allclose(w.scale,(.125,.125),rtol=0,atol=1e-8) and w.result['count']==count
 assert abs(w.rows[0]['length_mm']-10)<.01
 w.clear_scale();w.ruler_received(candidate,'',revision,scale_revision);assert w.scale is None
 w.set_image(im,'second');w.ruler_received(candidate,'',revision,scale_revision);assert w.scale is None

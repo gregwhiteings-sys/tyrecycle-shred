@@ -25,6 +25,8 @@ jobs:
           python -m pip install -r requirements-ai.txt pyinstaller
       - name: Test calibration, dimensions and GUI
         run: |
+          python -u model_bundle_test.py
+          python -u model_bundle.py
           python -u tests.py
           python -u model_count_test.py
           python -u auto_ruler_test.py

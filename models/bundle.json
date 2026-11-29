@@ -1,0 +1,13 @@
+{
+  "sha256": "081a51137821962b213cbae602017d946d2d0737a63931c39d1867ddc4dd96ae",
+  "parts": [
+    {
+      "name": "best.pt.part1",
+      "sha256": "d1ba5703231d47946313a78cc8e919e65c803534046590bd12821d33fe99141c"
+    },
+    {
+      "name": "best.pt.part2",
+      "sha256": "fed6645ed5ce89ee5de3b1db143846459a95aeb1b34014d3b3482d72ebf2504e"
+    }
+  ]
+}

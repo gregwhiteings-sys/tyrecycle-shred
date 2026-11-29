@@ -1,0 +1,31 @@
+{
+  "train": {
+    "images": 1134,
+    "polygon_instances": 18400,
+    "negative_images": 65
+  },
+  "val": {
+    "images": 9,
+    "polygon_instances": 493,
+    "negative_images": 2
+  },
+  "test": {
+    "images": 24,
+    "polygon_instances": 579,
+    "negative_images": 2
+  },
+  "new_zip_entries": 99,
+  "new_unique_decoded_photos": 97,
+  "new_positive_cutouts": 280,
+  "new_positive_source_photos": 7,
+  "new_synthetic_layouts": 400,
+  "new_synthetic_overlap_layouts": 100,
+  "new_synthetic_single_images": 280,
+  "new_negative_source_photos": 13,
+  "prior_real_positive_training_layout_groups": 4,
+  "prior_real_positive_validation_layout_groups": 1,
+  "prior_real_positive_test_layout_groups": 2,
+  "annotation_quality": "Approximate visible bulk-body masks proposed by MobileSAM, visually screened; original pilot masks retained unchanged",
+  "measurement_ground_truth": false,
+  "trained_model_provided": false
+}

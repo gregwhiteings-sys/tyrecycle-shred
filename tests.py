@@ -29,9 +29,9 @@ print('PASS calibrated dimensions, exact grade limits, no invented mm, edge excl
 
 
 assert w.model_path.endswith('best.pt') and Path(w.model_path).is_file()
-assert w.conf.value()==.2
+assert w.conf.value()==.15
 w.auto.setChecked(False);w.use_previous_model();assert w.conf.value()==.4 and "previous" in w.model_path
-w.select_model(Path(__file__).parent/"models"/"best.pt");assert w.conf.value()==.2
+w.select_model(Path(__file__).parent/"models"/"best.pt");assert w.conf.value()==.15
 w=Window();w.auto_scale.setChecked(False);w.auto.setChecked(False);w.set_image(image,'ruler after count')
 w.area_image=image.copy();w.polys=baseline(image);w.update_results()
 assert w.result['count']==1 and w.scale is None

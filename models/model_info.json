@@ -1,28 +1,11 @@
 {
+  "model_name": "Ruler V3 trial",
   "class_names": [
     "tyre_piece"
   ],
   "task": "segment",
   "input_size": 1024,
-  "default_confidence": 0.2,
-  "provisional_product_limits_mm": {
-    "35": [
-      30,
-      40
-    ],
-    "50": [
-      45,
-      55
-    ],
-    "150": [
-      145,
-      155
-    ]
-  },
-  "size_method": "long side of minimum-area rotated rectangle after calibration",
-  "calibrated_measurement_validated": false,
-  "note": "Requires compatible segmentation app; verify confidence, count and ruler calibration before replacement.",
-  "model_name": "Master V2 trial",
+  "default_confidence": 0.15,
   "product_limits_mm": {
     "35": [
       30,
@@ -37,7 +20,10 @@
       155
     ]
   },
-  "limits_status": "50 mm range confirmed by Greg; other two provisional and adjustable",
-  "model_sha256": "081a51137821962b213cbae602017d946d2d0737a63931c39d1867ddc4dd96ae",
-  "validation_status": "Trial only: held-out errors remain; review all outlines before reporting"
+  "limits_status": "50 mm range confirmed by Greg; other ranges provisional and adjustable",
+  "calibrated_measurement_validated": false,
+  "ruler_reference_status": "Approximate local references only; not global metric labels",
+  "size_method": "long side of minimum-area rectangle after valid independent calibration",
+  "model_sha256": "68f3acf1abd53c79bc0da82864697b2833e5d92a9a09940335259ec58450ea4c",
+  "validation_status": "Trial model: review all outlines and independently verify calibration before issuing measurements."
 }

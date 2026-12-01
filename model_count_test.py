@@ -1,4 +1,4 @@
-import os,time
+import os,time,hashlib
 os.environ.setdefault('QT_QPA_PLATFORM','offscreen')
 from pathlib import Path
 import cv2
@@ -7,6 +7,9 @@ from PyQt5.QtCore import QEventLoop,QTimer
 from app import Window
 app=QApplication([]);w=Window();w.auto_scale.setChecked(False);errors=[]
 w.failed=lambda message:errors.append(message)
+assert abs(w.conf.value()-.15)<1e-9, 'Ruler V3 confidence must load automatically'
+assert hashlib.sha256(Path(w.model_path).read_bytes()).hexdigest()=='68f3acf1abd53c79bc0da82864697b2833e5d92a9a09940335259ec58450ea4c'
+assert 'Ruler V3' in w.model_label.text()
 for name,low,high in [('E_real.jpg',130,180),('G_real.jpg',25,42)]:
     im=cv2.imread(str(Path('testdata')/name));assert im is not None
     w.set_image(im,name) # Real automatic GUI -> worker -> received -> rendered count.

@@ -1,12 +1,12 @@
-# TyreShred Lab — Master V2 trial update
+# TyreShred Lab — Ruler V3 trial update
 
-The supplied Master V2 segmentation model is selected automatically at confidence 0.20, with 1024-pixel inference. Open a photo or capture a frame: numbered outlines and the count appear automatically. Measurement still requires valid ruler or known-sheet calibration.
+The supplied Ruler V3 segmentation model loads automatically at confidence **0.15**, with 1024-pixel inference. Open a photo or capture a frame: numbered outlines and the piece count appear automatically. Existing ruler reading, two-tap calibration, known-sheet perspective correction and reviewed customer reports remain available.
 
-**Review every outline before issuing a report.** This is a trial replacement, not a demonstrated accuracy improvement. Supplied held-out results: E sheet 147 predicted /154 reference; G main view 34/33; G top view 0/5. A metal-only image produced 24 false detections. Aggregate mask precision 78.6%, recall 84.4% across five test views; only two independent positive layouts. Counts alone can hide misses and false positives. Physical measurement accuracy is not validated.
+**Review the outlines before issuing a report.** Supplied held-out results at 0.15: E sheet 171 predicted /154 reference; G main view 34/33; G top view 5/5. The two negative test images produced 0 and 3 detections. Aggregate mask precision was 86.9% and recall 96.4% across five views, representing only two independent positive layouts. A close count does not prove every outline is correct. Physical measurement accuracy remains unvalidated and needs an independently checked ruler or known-sheet calibration. The new ruler references do not make arbitrary photos metric without calibration.
 
-Click **Use previous pilot** to switch back to the earlier model at confidence 0.40. Click **Change trained model** and select models/best.pt to return to Master V2. A model selection uses the confidence from its adjacent model_info.json. The confidence control remains adjustable. Existing ruler/known-sheet workflows, manual corrections and review-before-export remain available.
+Click **Use previous pilot** to return to the earlier pilot model at confidence 0.40. Click **Change trained model** and select models/best.pt to return to Ruler V3. Adjacent model_info.json supplies model name and confidence; confidence remains adjustable.
 
-The original Colab metrics and dataset summary are in model_review. The summary's trained_model_provided:false describes the dataset release before training, not this app's supplied trained model. The app loads PT by default. The uploaded results ZIP also contains verified ONNX weights with static batch 1, 1024 square input. Repository model parts are assembled and SHA256-verified automatically before packaging; Windows users receive the normal best.pt file.
+The unmodified uploaded metrics and dataset summary are in model_review. The summary's trained_model_provided:false describes the dataset release before training. This app now includes the supplied trained PT model. Repository parts are automatically assembled and SHA256-verified; the portable Windows app loads best.pt without a manual model selection.
 
 ## Automatic metric-ruler reading
 
@@ -20,11 +20,11 @@ Open a photo or capture a camera frame. Segmentation runs automatically over the
 
 To measure sizes, expand **Add measurements in mm**. Enter the distance between two ruler ticks, then tap those marks. The existing detections are measured without clearing the count. Alternatively enter the known sheet dimensions and tap four corners to correct perspective and rerun detection.
 
-Detection errors and zero detections are displayed explicitly. Review the numbered outlines before reporting. This update changes the workflow and display; the active model is now the Master V2 trial.
+Detection errors and zero detections are displayed explicitly. Review the numbered outlines before reporting. This update changes the workflow and display; the active model is now the Ruler V3 trial.
 
 ## Automatic trained-model workflow
 
-The bundled models/best.pt is Greg's trained Colab pilot. It is selected automatically at confidence 0.20. No model download or manual selection is required.
+The bundled models/best.pt is Greg's trained Colab pilot. It is selected automatically at confidence 0.15. No model download or manual selection is required.
 
 1. Open a photo or capture a camera frame.
 2. Choose the product. Enter the distance between two ruler ticks and tap them. The app then asks for two sample-area corners; keep the ruler outside. Alternatively enter the actual sheet dimensions and tap its four corners.

@@ -26,10 +26,15 @@ jobs:
       - name: Test calibration, dimensions and GUI
         run: |
           python -u model_bundle_test.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -u model_bundle.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -u tests.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -u model_count_test.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -u auto_ruler_test.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Build portable app
         run: python -m PyInstaller --noconfirm --clean --onedir --windowed --add-data "models;models" --add-data "testdata;testdata" --name TyreShredLab --collect-all rapidocr_onnxruntime --collect-all ultralytics --collect-binaries onnxruntime --exclude-module onnxruntime.quantization --exclude-module PySide6 --exclude-module PyQt6 --collect-all cv2 --copy-metadata ultralytics app.py
       - name: Test packaged imports and GUI
